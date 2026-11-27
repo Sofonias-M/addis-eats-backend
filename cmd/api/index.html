@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+        <title>Implementing GET, POST, DELETE methods using Go backend</title>
+    </head>
+    <body>
+        <h1>Implement Order methods</h1>
+        <p>Using Go to excute GET, POST, DELETE methods as backend.</p>
+
+        <form id="formSubmission" action="/submit-form" method="POST">
+            <label for="orderItemId">Order Item Id:</label>
+            <input type="text" id="orderItemId" name="Order_Item_Id" pattern="[a-zA-Z0-9]+" required>
+
+            <label for="phoneNum">Phone:</label>
+            <input type="number" id="phoneNum" name="Delivery_Phone_Number" required>
+
+            <label for="deliveryArea">Area:</label>
+            <input type="area" id="deliveryArea" name="Delivery_Area" required>
+
+            <button type="submit">Order</button>
+        </form>
+
+        <!-- <script>
+            document.getElementById("formSumission").addEventListener("submit", function(event)) {
+                event.preventDefault();
+
+                const formData = new FormData(event.target);
+                const orderName = formData.get("orderItem");
+                const orderPrice = formData.get("priceOfItem");
+
+                console.log("Order Item:", orderName);
+                console.log("Price of the Item:", orderPrice);
+            }
+        </script> -->
+    </body>
+</html>
