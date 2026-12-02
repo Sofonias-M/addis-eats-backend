@@ -26,9 +26,9 @@ func (in *createOrderRequest) Normalise() {
 	in.Area = strings.TrimSpace(in.Area)
 	p := strings.NewReplacer(" ", "", "-", "").Replace(in.Phone)
 	p = strings.TrimPrefix(p, "+251")
-	if strings.HasPrefix(p, "251") {
-		p = strings.TrimPrefix(p, "251")
-	}
+	// if strings.HasPrefix(p, "251") {
+	// 	p = strings.TrimPrefix(p, "251")
+	// }
 	if !strings.HasPrefix(p, "0") && len(p) == 9 {
 		p = "0" + p
 	}

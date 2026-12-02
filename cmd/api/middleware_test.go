@@ -3,14 +3,13 @@ package main
 import (
 	"io"
 	"log"
-	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 )
 
 // func TestRecoverPanic(t *testing.T) {
-// 	app := &application{logger: log.New(io.Discard, "", 0)}
+// 	// In tests, discard logs to keep output clean.
 // 	app := &application{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
 // 	panickingHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 // 		panic("simulated database crash")
@@ -23,8 +22,9 @@ import (
 // }
 
 func TestRecoverPanic(t *testing.T) {
+	// In tests, discard logs to keep output clean.
 	app := &application{
-		logger: log.New(slog.NewTextHandler(io.Discard, nil)),
+		logger: log.New(io.Discard, "", 0),
 	}
 	panickingHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		panic("simulated database crash")
