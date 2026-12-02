@@ -62,11 +62,8 @@ func (app *application) requestID(next http.Handler) http.Handler {
 			id = id[:64]
 		}
 		w.Header().Set("X-Request-Id", id)
-		// Create derived logger with request_id attribute [9, 10]
-		reqLogger := app.logger.With("request_id", id)
-		// Attach ID and derived logger to context [8, 10]
+		// Attach the correlation ID to the request context [8, 10]
 		ctx := context.WithValue(r.Context(), requestIDKey, id)
-		ctx = context.WithValue(ctx, loggerKey, reqLogger)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
