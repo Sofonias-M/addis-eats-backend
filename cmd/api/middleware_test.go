@@ -9,19 +9,39 @@ import (
 	"testing"
 )
 
+// func TestRecoverPanic(t *testing.T) {
+// 	app := &application{logger: log.New(io.Discard, "", 0)}
+// 	app := &application{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+// 	panickingHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// 		panic("simulated database crash")
+// 	})
+// @@ -67,4 +67,4 @@
+// 	if got := rr.Header().Get("Access-Control-Allow-Origin"); got != "http://localhost:3000" {
+// 		t.Errorf("got Access-Control-Allow-Origin %q, want 'http://localhost:3000'", got)
+// 	}
+// }
+// }
+
 func TestRecoverPanic(t *testing.T) {
-	app := &application{logger: log.New(io.Discard, "", 0)}
-	app := &application{logger: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	app := &application{
+		logger: log.New(slog.NewTextHandler(io.Discard, nil)),
+	}
 	panickingHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		panic("simulated database crash")
 	})
-@@ -67,4 +67,4 @@
-	if got := rr.Header().Get("Access-Control-Allow-Origin"); got != "http://localhost:3000" {
-		t.Errorf("got Access-Control-Allow-Origin %q, want 'http://localhost:3000'", got)
+
+	rr := httptest.NewRecorder()
+	req := httptest.NewRequest("GET", "/v1/dishes", nil)
+
+	app.recoverPanic(panickingHandler).ServeHTTP(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Errorf("got status %d, want 500", rr.Code)
+	}
+	if rr.Header().Get("Connection") != "close" {
+		t.Errorf("got Connection header %q, want 'close'", rr.Header().Get("Connection"))
 	}
 }
-}
-
 
 // package main
 
@@ -93,7 +113,6 @@ func TestRecoverPanic(t *testing.T) {
 // 		t.Errorf("got Access-Control-Allow-Origin %q, want 'http://localhost:3000'", got)
 // 	}
 // }
-
 
 // package main
 
