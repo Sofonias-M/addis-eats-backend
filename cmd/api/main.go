@@ -2,7 +2,7 @@ package main
 
 import (
 	"log"
-	"log/slog"
+	// "log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -20,7 +20,7 @@ type config struct {
 
 type application struct {
 	config config
-	logger *slog.Logger
+	logger *log.Logger
 	dishes menu.DishReader
 	orders order.Store
 }
