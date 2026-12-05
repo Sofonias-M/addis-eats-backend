@@ -3,9 +3,9 @@ package user
 import (
 	"errors"
 
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/order"
 	"golang.org/x/crypto/bcrypt"
-
-	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
+	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
 )
 
 var ErrNotFound = errors.New("user not found")

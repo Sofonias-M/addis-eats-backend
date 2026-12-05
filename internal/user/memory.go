@@ -5,7 +5,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/order"
+	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
 )
 
 // DummyHash is computed once at package initialization.

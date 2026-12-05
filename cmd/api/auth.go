@@ -4,7 +4,8 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
+	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
 	"golang.org/x/crypto/bcrypt"
 )
 
