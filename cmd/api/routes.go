@@ -32,9 +32,15 @@ func (app *application) routes() http.Handler {
 	mux.HandleFunc("GET /v1/health", app.health)
 	mux.HandleFunc("GET /v1/dishes", app.listDishes)
 	mux.HandleFunc("GET /v1/dishes/{id}", app.showDish)
-	mux.HandleFunc("POST /v1/orders", app.createOrder)
-	mux.HandleFunc("GET /v1/orders/{id}", app.showOrder)
-	mux.HandleFunc("PATCH /v1/orders/{id}", app.patchOrder)
+	// mux.HandleFunc("POST /v1/orders", app.createOrder)
+	// mux.HandleFunc("GET /v1/orders/{id}", app.showOrder)
+	// mux.HandleFunc("PATCH /v1/orders/{id}", app.patchOrder)
+
+	//Protected Routes
+	mux.Handle("POST /v1/orders", app.requireAuth(http.HandlerFunc(app.createOrder)))
+	mux.Handle("GET /v1/orders/{id}", app.requireAuth(http.HandlerFunc(app.showOrder)))
+	mux.Handle("PATCH /v1/orders/{id}", app.requireAuth(http.HandlerFunc(app.patchOrder)))
+
 	mux.HandleFunc("/", app.notFoundRoute)
 
 	return chain(
