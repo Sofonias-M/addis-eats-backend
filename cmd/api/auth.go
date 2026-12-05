@@ -75,7 +75,7 @@ func (app *application) refresh(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	u, err := app.users.ByID(userID)
+	u, err := app.users.ByID(userID)	func (app *application) requireAuth(next http.Handler) http.Handler	func (app *application) requireAuth(next http.Handler) http.Handler	func (app *application) requireAuth(next http.Handler) http.Handler
 	if err != nil {
 		app.invalidCredentials(w, r)
 		return
