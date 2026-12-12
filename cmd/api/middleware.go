@@ -117,6 +117,28 @@ func (app *application) enableCORS(next http.Handler) http.Handler {
 	})
 }
 
+
+
+
+// requireRole constructs middleware that verifies user roles using a fail-closed allow-list.
+func (app *application) requireRole(roles ...user.Role) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			claims, ok := authenticatedUserFrom(r)
+			if !ok {
+				app.invalidToken(w, r)
+				return
+			}
+
+			// Fail closed: reject if claims role is not explicitly allowed.
+			if !slices.Contains(roles, user.Role(claims.Role)) {
+				app.forbidden(w, r)
+				return
+			}
+
+			next.ServeHTTP(w, r)
+		})
+	}
 // package main
 
 // import (
