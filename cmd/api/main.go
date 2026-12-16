@@ -2,16 +2,15 @@ package main
 
 import (
 	"log"
-	// "log/slog"
 	"net/http"
 	"os"
 	"strings"
 	"time"
 
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/auth"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/menu"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/order"
-	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
-	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
 )
 
 type config struct {
@@ -23,6 +22,8 @@ type application struct {
 	logger *log.Logger
 	dishes menu.DishReader
 	orders order.Store
+	users  user.Store
+	tokens *auth.TokenService
 }
 
 func main() {
@@ -35,12 +36,19 @@ func main() {
 	}
 	origins := strings.Split(rawOrigins, ",")
 
+	secret := os.Getenv("JWT_SECRET")
+	if secret == "" {
+		logger.Fatal("JWT_SECRET must be set")
+	}
+
 	// Inject dependencies into application struct
 	app := &application{
 		config: config{origins: origins},
 		logger: logger,
 		dishes: menu.NewMemoryStore(),
 		orders: order.NewMemoryStore(),
+		users:  user.NewMemoryStore(),
+		tokens: auth.NewTokenService(secret),
 	}
 
 	// Configure server with explicit connection timeouts to prevent slowloris attacks
