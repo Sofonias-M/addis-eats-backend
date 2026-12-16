@@ -26,14 +26,14 @@ func NewMemoryStore() Store {
 	}
 }
 
-
 // newID generates cryptographically random hex IDs (`o-a1b2`).
 // SECURITY NOTE: Avoid sequential integer IDs (1, 2, 3). Sequential IDs create
 // Insecure Direct Object Reference (IDOR) vulnerabilities where attackers iterate through order IDs.
 func newID() string {
-	b := make([]byte, 2)
 	b := make([]byte, 16)
-	_, _ = rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
 	return fmt.Sprintf("o-%s", hex.EncodeToString(b))
 }
 
@@ -76,14 +76,17 @@ func (s *MemoryStore) UpdateStatus(id string, newStatus Status) (Order, error) {
 
 	// Verify workflow transition rules
 	if !o.Status.CanTransitionTo(newStatus) {
-	if !isValidTransition(o.Status, newStatus) {
-		return Order{}, fmt.Errorf("cannot transition from %s to %s: %w", o.Status, newStatus, ErrIllegalTransition)
+		return Order{}, fmt.Errorf(
+			"cannot transition from %s to %s: %w",
+			o.Status,
+			newStatus,
+			ErrIllegalTransition,
+		)
 	}
 
 	o.Status = newStatus
 	return *o, nil
 }
-
 
 // Page filters stored orders based on JWT scope and returns the requested page slice.
 func (s *MemoryStore) Page(f Filter, page, limit int) ([]Order, int, error) {
@@ -131,8 +134,6 @@ func (s *MemoryStore) Page(f Filter, page, limit int) ([]Order, int, error) {
 	return filtered[start:end], total, nil
 }
 
-
-
 func isValidTransition(from, to Status) bool {
 	switch from {
 	case StatusPlaced:
@@ -146,7 +147,15 @@ func isValidTransition(from, to Status) bool {
 	}
 }
 
-
+func (s Status) CanTransitionTo(next Status) bool {
+	if s == StatusDelivered || s == StatusCancelled {
+		return false
+	}
+	if next == StatusCancelled {
+		return true
+	}
+	return next == s+1
+}
 
 // package order
 

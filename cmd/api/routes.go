@@ -7,7 +7,7 @@ import (
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
 	// _ "github.com/IBT-MERN-STACK/addis-eats-backend/docs" // Blank import registers generated docs
 	// _ "github.com/IBT-MERN-STACK/addis-eats-backend/docs"
-	"github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
+	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
 
 	httpSwagger "github.com/swaggo/http-swagger"
 )
