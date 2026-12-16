@@ -1,7 +1,10 @@
 package main
 
 import (
+	"time"
+
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/auth"
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/menu"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/order"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
 	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/auth"
@@ -52,4 +55,35 @@ func (app *application) canModify(claims *auth.Claims, o order.Order) bool {
 	default:
 		return false
 	}
+}
+
+type Order struct {
+	ID          string      `json:"id"`
+	Area        string      `json:"area"`
+	Phone       string      `json:"phone"`
+	Items       []menu.Dish `json:"items"`
+	Status      Status      `json:"status"`
+	TotalSantim int         `json:"total_santim"`
+	PlacedAt    time.Time   `json:"placed_at"`
+	UserID      string      `json:"user_id"`
+	CourierID   string      `json:"courier_id,omitempty"`
+}
+
+claims, ok := authenticatedUserFrom(r)
+if !ok {
+    app.invalidToken(w, r)
+    return
+}
+
+o := order.New(in.Area, in.Phone, items)
+o.UserID = claims.Subject
+
+if f.Status != "" {
+    status, err := ParseStatus(f.Status)
+    if err != nil {
+        return nil, 0, err
+    }
+    if o.Status != status {
+        continue
+    }
 }

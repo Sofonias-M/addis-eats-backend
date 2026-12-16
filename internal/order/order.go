@@ -22,6 +22,8 @@ type Order struct {
 	Status      Status      `json:"status"`       // Custom enum type with custom JSON marshaling
 	TotalSantim int         `json:"total_santim"` // Money remains integer santim across calculation and output
 	PlacedAt    time.Time   `json:"placed_at"`
+	UserID      string      `json:"user_id,omitempty"`
+	CourierID   string      `json:"courier_id,omitempty"`
 }
 
 func New(area, phone string, items []menu.Dish) Order {

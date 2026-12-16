@@ -101,8 +101,14 @@ func (s *MemoryStore) Page(f Filter, page, limit int) ([]Order, int, error) {
 		if f.CourierID != "" && o.CourierID != f.CourierID && o.CourierID != "" {
 			continue
 		}
-		if f.Status != "" && string(o.Status) != f.Status {
-			continue
+		if f.Status != "" {
+			status, err := ParseStatus(f.Status)
+			if err != nil {
+				return nil, 0, err
+			}
+			if o.Status != status {
+				continue
+			}
 		}
 		filtered = append(filtered, *o)
 	}
