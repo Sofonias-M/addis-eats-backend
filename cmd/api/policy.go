@@ -57,6 +57,8 @@ func (app *application) canModify(claims *auth.Claims, o order.Order) bool {
 	}
 }
 
+
+
 type Order struct {
 	ID          string      `json:"id"`
 	Area        string      `json:"area"`
