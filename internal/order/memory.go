@@ -13,6 +13,8 @@ type Store interface {
 	Create(o *Order) error
 	ByID(id string) (Order, error)
 	UpdateStatus(id string, newStatus Status) (Order, error)
+	Page(filter Filter, page, limit int) ([]Order, int, error)
+	AssignCourier(id, courierID string) (Order, error)
 }
 
 type MemoryStore struct {
@@ -157,10 +159,29 @@ func (s Status) CanTransitionTo(next Status) bool {
 	if s == StatusDelivered || s == StatusCancelled {
 		return false
 	}
+
 	if next == StatusCancelled {
 		return true
 	}
+
 	return next == s+1
+}
+
+func (s *MemoryStore) AssignCourier(id, courierID string) (Order, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	o, ok := s.orders[id]
+	if !ok {
+		return Order{}, ErrNotFound
+	}
+
+	if o.CourierID != "" {
+		return *o, nil
+	}
+
+	o.CourierID = courierID
+	return *o, nil
 }
 
 // package order

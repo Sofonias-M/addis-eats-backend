@@ -74,6 +74,14 @@ func ParseStatus(str string) (Status, error) {
 // TEACHING NOTE: Enforcing order workflow rules prevents illegal state jumps
 // (e.g., moving an order from "delivered" back to "cooking") [8].
 func (s Status) CanTransitionTo(next Status) bool {
+	if s == StatusDelivered || s == StatusCancelled {
+		return false
+	}
+
+	if next == StatusCancelled {
+		return true
+	}
+
 	return next == s+1
 }
 

@@ -40,24 +40,29 @@ func (app *application) canView(claims *auth.Claims, o order.Order) bool {
 // - Courier: Can update workflow status for assigned or unassigned orders.
 // - Restaurant: Can update status for any order.
 // - Customer: Can only cancel their own order while it is still in the 'placed' status.
-func (app *application) canModify(claims *auth.Claims, o order.Order) bool {
+func (app *application) canModify(
+	claims *auth.Claims,
+	o order.Order,
+	nextStatus order.Status,
+) bool {
 	if claims == nil {
 		return false
 	}
 
 	switch user.Role(claims.Role) {
+	case user.RoleCustomer:
+		return o.UserID == claims.Subject &&
+			o.Status == order.StatusPlaced &&
+			nextStatus == order.StatusCancelled
 	case user.RoleCourier:
-		return o.CourierID == claims.Subject || o.CourierID == ""
+		return o.CourierID == claims.Subject ||
+			o.CourierID == ""
 	case user.RoleRestaurant:
 		return true
-	case user.RoleCustomer:
-		return o.UserID == claims.Subject && o.Status == order.StatusPlaced
 	default:
 		return false
 	}
 }
-
-
 
 type Order struct {
 	ID          string      `json:"id"`
@@ -73,19 +78,19 @@ type Order struct {
 
 claims, ok := authenticatedUserFrom(r)
 if !ok {
-    app.invalidToken(w, r)
-    return
+	app.invalidToken(w, r)
+	return
 }
 
 o := order.New(in.Area, in.Phone, items)
 o.UserID = claims.Subject
 
 if f.Status != "" {
-    status, err := ParseStatus(f.Status)
-    if err != nil {
-        return nil, 0, err
-    }
-    if o.Status != status {
-        continue
-    }
+	status, err := ParseStatus(f.Status)
+	if err != nil {
+		return nil, 0, err
+	}
+	if o.Status != status {
+		continue
+	}
 }

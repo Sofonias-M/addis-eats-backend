@@ -9,6 +9,7 @@ import (
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/delivery"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/menu"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/order"
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/validator"
 	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/delivery"
 	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
@@ -91,7 +92,15 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 		items = append(items, d)
 	}
 
-	o := order.New(in.Area, string(in.Phone), items)
+	claims, ok := authenticatedUserFrom(r)
+	if !ok {
+		app.invalidToken(w, r)
+		return
+	}
+
+	o := order.New(in.Area, in.Phone, items)
+	o.UserID = claims.Subject
+
 	_, err := o.ComputeTotal()
 	if err != nil {
 		app.handleError(w, r, err)
@@ -125,6 +134,17 @@ func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 	o, err := app.orders.ByID(id)
 	if err != nil {
 		app.handleError(w, r, err)
+		return
+	}
+
+	claims, ok := authenticatedUserFrom(r)
+	if !ok {
+		app.invalidToken(w, r)
+		return
+	}
+
+	if !app.canView(claims, o) {
+		app.forbidden(w, r)
 		return
 	}
 
@@ -164,6 +184,23 @@ func (app *application) patchOrder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	o, err := app.orders.ByID(id)
+	if err != nil {
+		app.handleError(w, r, err)
+		return
+	}
+
+	claims, ok := authenticatedUserFrom(r)
+	if !ok {
+		app.invalidToken(w, r)
+		return
+	}
+
+	if !app.canModify(claims, o, *in.Status) {
+		app.forbidden(w, r)
+		return
+	}
+
 	updatedOrder, err := app.orders.UpdateStatus(id, *in.Status)
 	if err != nil {
 		app.handleError(w, r, err)
@@ -172,6 +209,51 @@ func (app *application) patchOrder(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Cache-Control", "no-store")
 	writeJSON(w, http.StatusOK, envelope{"data": updatedOrder})
+}
+
+// @Summary		List orders
+// @Description	Retrieves a paginated list of orders, filtered by user role.
+// @Tags			orders
+// @Produce		json
+// @Param			page	query		int	false	"Page number"
+// @Param			limit	query		int	false	"Page size"
+// @Success		200		{object}	ListOrdersResponse
+// @Failure		400		{object}	ErrorResponse
+// @Router			/v1/orders [get]
+func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
+	claims, ok := authenticatedUserFrom(r)
+	if !ok {
+		app.invalidToken(w, r)
+		return
+	}
+
+	filter := order.Filter{}
+
+	switch user.Role(claims.Role) {
+	case user.RoleCustomer:
+		filter.UserID = claims.Subject
+	case user.RoleCourier:
+		filter.CourierID = claims.Subject
+	case user.RoleRestaurant:
+		// Restaurant users can list all orders.
+	default:
+		app.forbidden(w, r)
+		return
+	}
+
+	orders, total, err := app.orders.Page(filter, 1, 100)
+	if err != nil {
+		app.handleError(w, r, err)
+		return
+	}
+
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusOK, envelope{
+		"data": map[string]any{
+			"orders": orders,
+			"total":  total,
+		},
+	})
 }
 
 // package main
