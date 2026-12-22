@@ -155,18 +155,6 @@ func isValidTransition(from, to Status) bool {
 	}
 }
 
-func (s Status) CanTransitionTo(next Status) bool {
-	if s == StatusDelivered || s == StatusCancelled {
-		return false
-	}
-
-	if next == StatusCancelled {
-		return true
-	}
-
-	return next == s+1
-}
-
 func (s *MemoryStore) AssignCourier(id, courierID string) (Order, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

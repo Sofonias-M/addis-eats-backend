@@ -5,15 +5,50 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
+
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/auth"
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
 )
 
 type contextKey string
 
 const (
-	requestIDKey contextKey = "requestID"
-	loggerKey    contextKey = "logger"
+	requestIDKey  contextKey = "requestID"
+	loggerKey     contextKey = "logger"
+	authClaimsKey contextKey = "authClaims"
 )
+
+func authenticatedUserFrom(r *http.Request) (*auth.Claims, bool) {
+	claims, ok := r.Context().Value(authClaimsKey).(*auth.Claims)
+	return claims, ok && claims != nil
+}
+
+func (app *application) requireAuth(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		authorization := r.Header.Get("Authorization")
+		if !strings.HasPrefix(authorization, "Bearer ") {
+			app.invalidToken(w, r)
+			return
+		}
+
+		token := strings.TrimSpace(strings.TrimPrefix(authorization, "Bearer "))
+		if token == "" {
+			app.invalidToken(w, r)
+			return
+		}
+
+		claims, err := app.tokens.VerifyAccessToken(token)
+		if err != nil {
+			app.invalidToken(w, r)
+			return
+		}
+
+		ctx := context.WithValue(r.Context(), authClaimsKey, claims)
+		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
 
 func requestIDFrom(r *http.Request) string {
 	id, ok := r.Context().Value(requestIDKey).(string)
@@ -117,9 +152,6 @@ func (app *application) enableCORS(next http.Handler) http.Handler {
 	})
 }
 
-
-
-
 // requireRole constructs middleware that verifies user roles using a fail-closed allow-list.
 func (app *application) requireRole(roles ...user.Role) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
@@ -139,6 +171,8 @@ func (app *application) requireRole(roles ...user.Role) func(http.Handler) http.
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
 // package main
 
 // import (

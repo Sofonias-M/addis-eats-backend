@@ -86,6 +86,16 @@ func (app *application) invalidToken(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (app *application) forbidden(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, http.StatusForbidden, envelope{
+		"error": map[string]any{
+			"message":    "forbidden",
+			"request_id": requestIDFrom(r),
+		},
+	})
+}
+
 // package main
 
 // import (

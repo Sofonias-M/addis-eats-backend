@@ -15,6 +15,7 @@ import (
 
 type config struct {
 	origins []string
+	env     string
 }
 
 type application struct {
@@ -36,6 +37,11 @@ func main() {
 	}
 	origins := strings.Split(rawOrigins, ",")
 
+	environment := os.Getenv("ENV")
+	if environment == "" {
+		environment = "development"
+	}
+
 	secret := os.Getenv("JWT_SECRET")
 	if secret == "" {
 		logger.Fatal("JWT_SECRET must be set")
@@ -43,7 +49,7 @@ func main() {
 
 	// Inject dependencies into application struct
 	app := &application{
-		config: config{origins: origins},
+		config: config{origins: origins, env: environment},
 		logger: logger,
 		dishes: menu.NewMemoryStore(),
 		orders: order.NewMemoryStore(),
