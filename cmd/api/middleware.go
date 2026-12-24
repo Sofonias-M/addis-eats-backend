@@ -3,13 +3,16 @@ package main
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/auth"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
+	"golang.org/x/time/rate"
 )
 
 type contextKey string
@@ -23,6 +26,78 @@ const (
 func authenticatedUserFrom(r *http.Request) (*auth.Claims, bool) {
 	claims, ok := r.Context().Value(authClaimsKey).(*auth.Claims)
 	return claims, ok && claims != nil
+}
+
+type client struct {
+	limiter  *rate.Limiter
+	lastSeen time.Time
+}
+
+type rateLimiter struct {
+	mu      sync.Mutex
+	clients map[string]*client
+}
+
+func newRateLimiter() *rateLimiter {
+	rl := &rateLimiter{clients: make(map[string]*client)}
+	go rl.cleanupOldClients()
+	return rl
+}
+
+// clientKey extracts the client IP address from RemoteAddr for rate-limiting.
+func clientKey(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		if r.RemoteAddr != "" {
+			return r.RemoteAddr
+		}
+		return "unknown"
+	}
+	return host
+}
+
+func (rl *rateLimiter) getClient(key string, r rate.Limit, b int) *rate.Limiter {
+	rl.mu.Lock()
+	defer rl.mu.Unlock()
+
+	c, exists := rl.clients[key]
+	if !exists {
+		limiter := rate.NewLimiter(r, b)
+		rl.clients[key] = &client{limiter: limiter, lastSeen: time.Now()}
+		return limiter
+	}
+
+	c.lastSeen = time.Now()
+	return c.limiter
+}
+
+func (rl *rateLimiter) cleanupOldClients() {
+	for {
+		time.Sleep(5 * time.Minute)
+		now := time.Now()
+		rl.mu.Lock()
+		for k, c := range rl.clients {
+			if now.Sub(c.lastSeen) > 30*time.Minute {
+				delete(rl.clients, k)
+			}
+		}
+		rl.mu.Unlock()
+	}
+}
+
+// Global per-client rate limit middleware (2 req/sec, burst allowance 4)
+func (app *application) rateLimit(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		key := clientKey(r)
+		limiter := app.limiter.getClient(key, rate.Limit(2), 4)
+
+		if !limiter.Allow() {
+			app.rateLimitExceeded(w, r, 1) // Returns 429 with Retry-After header
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (app *application) requireAuth(next http.Handler) http.Handler {
@@ -144,6 +219,7 @@ func (app *application) enableCORS(next http.Handler) http.Handler {
 				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE")
 				w.Header().Set("Access-Control-Allow-Headers", "Authorization, Content-Type, X-Request-Id")
 				w.Header().Set("Access-Control-Max-Age", "600")
+				w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains; preload")
 				w.WriteHeader(http.StatusNoContent)
 				return
 			}

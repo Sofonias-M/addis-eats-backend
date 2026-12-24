@@ -19,12 +19,13 @@ type config struct {
 }
 
 type application struct {
-	config config
-	logger *log.Logger
-	dishes menu.DishReader
-	orders order.Store
-	users  user.Store
-	tokens *auth.TokenService
+	config  config
+	logger  *log.Logger
+	dishes  menu.DishReader
+	orders  order.Store
+	users   user.Store
+	tokens  *auth.TokenService
+	limiter *rateLimiter
 }
 
 func main() {
@@ -49,12 +50,13 @@ func main() {
 
 	// Inject dependencies into application struct
 	app := &application{
-		config: config{origins: origins, env: environment},
-		logger: logger,
-		dishes: menu.NewMemoryStore(),
-		orders: order.NewMemoryStore(),
-		users:  user.NewMemoryStore(),
-		tokens: auth.NewTokenService(secret),
+		config:  config{origins: origins, env: environment},
+		logger:  logger,
+		dishes:  menu.NewMemoryStore(),
+		orders:  order.NewMemoryStore(),
+		users:   user.NewMemoryStore(),
+		tokens:  auth.NewTokenService(secret),
+		limiter: newRateLimiter(),
 	}
 
 	// Configure server with explicit connection timeouts to prevent slowloris attacks
