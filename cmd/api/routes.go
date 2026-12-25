@@ -5,6 +5,7 @@ import (
 
 	_ "github.com/Sofonias-M/addis-eats-backend.git/docs"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
+
 	// _ "github.com/IBT-MERN-STACK/addis-eats-backend/docs" // Blank import registers generated docs
 	// _ "github.com/IBT-MERN-STACK/addis-eats-backend/docs"
 	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/user"
@@ -57,6 +58,7 @@ func (app *application) routes() http.Handler {
 	// -------------------------------------------------------------------------
 	// 1. System & OpenAPI Documentation Endpoints
 	// -------------------------------------------------------------------------
+	mux.Handle("GET /swagger/", httpSwagger.WrapHandler)
 	mux.HandleFunc("GET /v1/health", app.health)
 
 	// Auth routes
@@ -72,6 +74,10 @@ func (app *application) routes() http.Handler {
 	mux.HandleFunc("GET /v1/dishes", app.listDishes)
 	mux.HandleFunc("GET /v1/dishes/{id}", app.showDish)
 
+	//Protected Routes
+	mux.Handle("POST /v1/orders", app.requireAuth(http.HandlerFunc(app.createOrder)))
+	mux.Handle("GET /v1/orders/{id}", app.requireAuth(http.HandlerFunc(app.showOrder)))
+	mux.Handle("PATCH /v1/orders/{id}", app.requireAuth(http.HandlerFunc(app.patchOrder)))
 	// -------------------------------------------------------------------------
 	// 4. Order Endpoints (Protected by Authentication & RBAC)
 	// -------------------------------------------------------------------------
@@ -95,6 +101,7 @@ func (app *application) routes() http.Handler {
 		app.logRequest,
 		app.secureHeaders,
 		app.enableCORS,
+		app.rateLimit,
 	)
 }
 
