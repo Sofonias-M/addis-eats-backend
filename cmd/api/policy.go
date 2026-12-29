@@ -4,6 +4,7 @@ import (
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/auth"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/order"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/menu"
 )
 
 // canView evaluates object-level read permissions.
@@ -47,4 +48,15 @@ func (app *application) canModify(
 	default:
 		return false
 	}
+}
+
+
+// canModifyDish evaluates write permissions for restaurant menu assets.
+// Ensures only users holding the 'restaurant' role can upload or alter dish images.
+func (app *application) canModifyDish(claims *auth.Claims, d menu.Dish) bool {
+	if claims == nil {
+		return false
+	}
+
+	return user.Role(claims.Role) == user.RoleRestaurant
 }

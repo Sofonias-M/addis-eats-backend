@@ -74,6 +74,12 @@ func (app *application) routes() http.Handler {
 	mux.HandleFunc("GET /v1/dishes", app.listDishes)
 	mux.HandleFunc("GET /v1/dishes/{id}", app.showDish)
 
+	// Public GET route for serving dish images
+	mux.HandleFunc("GET /v1/dishes/{id}/image", app.showDishImage)
+
+	// Protected POST route for uploading dish images (Requires JWT + Restaurant Role)
+	mux.Handle("POST /v1/dishes/{id}/image", role(app.uploadDishImage, user.RoleRestaurant))
+
 	//Protected Routes
 	mux.Handle("POST /v1/orders", app.requireAuth(http.HandlerFunc(app.createOrder)))
 	mux.Handle("GET /v1/orders/{id}", app.requireAuth(http.HandlerFunc(app.showOrder)))
