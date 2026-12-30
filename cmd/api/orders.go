@@ -11,6 +11,7 @@ import (
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/order"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/user"
 	"github.com/Sofonias-M/addis-eats-backend.git/internal/validator"
+	"github.com/Sofonias-M/addis-eats-backend.git/internal/notify"
 	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/delivery"
 	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/menu"
 	// "github.com/IBT-MERN-STACK/addis-eats-backend/internal/order"
@@ -51,13 +52,16 @@ type patchOrderRequest struct {
 }
 
 // @Summary		Create food order
-// @Description	Places a new food order for delivery in served areas.
+// @Description	Places a new food order. Restricted to customers. User identity is bound directly from verified JWT claims and triggers an asynchronous order confirmation notification.
 // @Tags			orders
 // @Accept			json
 // @Produce		json
-// @Param			request	body		createOrderRequest	true	"Order Details"
+// @Security		bearerAuth
+// @Param			request	body		createOrderRequest	true	"Order Placement Payload"
 // @Success		201		{object}	OrderResponse
 // @Failure		400		{object}	ErrorResponse
+// @Failure		401		{object}	ErrorResponse
+// @Failure		403		{object}	ErrorResponse
 // @Failure		422		{object}	ValidationErrorResponse
 // @Router			/v1/orders [post]
 func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
@@ -92,6 +96,7 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 		items = append(items, d)
 	}
 
+	// Bind owner identity directly from verified JWT subject claims.
 	claims, ok := authenticatedUserFrom(r)
 	if !ok {
 		app.invalidToken(w, r)
@@ -111,6 +116,35 @@ func (app *application) createOrder(w http.ResponseWriter, r *http.Request) {
 		app.handleError(w, r, err)
 		return
 	}
+
+	// Trigger Non-Blocking Notification Send: Execute order confirmation off the HTTP thread.
+	orderID := o.ID
+	totalFormatted := fmt.Sprintf("%.2f", float64(o.TotalSantim)/100.0)
+	customerPhone := string(o.Phone)
+	area := o.Area
+
+	app.background(func(ctx context.Context) {
+		n := notify.Notification{
+			To: notify.Recipient{
+				Email: "customer@example.com",
+				Phone: customerPhone,
+				Name:  "Valued Customer",
+			},
+			Template: "order.confirmed",
+			Data: map[string]any{
+				"OrderID":      orderID,
+				"CustomerName": "Valued Customer",
+				"Restaurant":   "Addis Eats Kitchen",
+				"TotalETB":     totalFormatted,
+				"Area":         area,
+			},
+		}
+
+		dedupKey := fmt.Sprintf("order.confirmed:%s", orderID)
+		if err := app.notifier.SendWithRetry(ctx, n, dedupKey); err != nil {
+			app.logger.Error("failed to deliver order confirmation notification", "order_id", orderID, "err", err)
+		}
+	})
 
 	w.Header().Set("Location", "/v1/orders/"+o.ID)
 	writeJSON(w, http.StatusCreated, envelope{"data": o})
@@ -152,18 +186,17 @@ func (app *application) showOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, envelope{"data": o})
 }
 
-// @Summary		Update order status
-// @Description	Updates the workflow status of an active order.
+// @Summary		List orders
+// @Description	Returns a paginated list of orders scoped automatically by JWT caller claims.
 // @Tags			orders
-// @Accept			json
 // @Produce		json
-// @Param			id		path		string				true	"Order ID"
-// @Param			request	body		patchOrderRequest	true	"Status Patch"
-// @Success		200		{object}	OrderResponse
-// @Failure		400		{object}	ErrorResponse
-// @Failure		404		{object}	ErrorResponse
-// @Failure		409		{object}	ErrorResponse
-// @Router			/v1/orders/{id} [patch]
+// @Security		bearerAuth
+// @Param			status	query		string	false	"Filter by order status"
+// @Param			page	query		int		false	"Page number"	default(1)
+// @Param			limit	query		int		false	"Page size"		default(20)
+// @Success		200		{object}	DishListResponse
+// @Failure		401		{object}	ErrorResponse
+// @Router			/v1/orders [get]
 func (app *application) patchOrder(w http.ResponseWriter, r *http.Request) {
 	id, err := readID(r)
 	if err != nil {
@@ -211,15 +244,20 @@ func (app *application) patchOrder(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, envelope{"data": updatedOrder})
 }
 
-// @Summary		List orders
-// @Description	Retrieves a paginated list of orders, filtered by user role.
+// @Summary		Update order status
+// @Description	Updates order status. Evaluates state transitions and object ownership.
 // @Tags			orders
+// @Accept			json
 // @Produce		json
-// @Param			page	query		int	false	"Page number"
-// @Param			limit	query		int	false	"Page size"
-// @Success		200		{object}	ListOrdersResponse
+// @Security		bearerAuth
+// @Param			id		path		string				true	"Order ID"
+// @Param			request	body		patchOrderRequest	true	"Status Patch Payload"
+// @Success		200		{object}	OrderResponse
 // @Failure		400		{object}	ErrorResponse
-// @Router			/v1/orders [get]
+// @Failure		401		{object}	ErrorResponse
+// @Failure		404		{object}	ErrorResponse
+// @Failure		409		{object}	ErrorResponse
+// @Router			/v1/orders/{id} [patch]
 func (app *application) listOrders(w http.ResponseWriter, r *http.Request) {
 	claims, ok := authenticatedUserFrom(r)
 	if !ok {

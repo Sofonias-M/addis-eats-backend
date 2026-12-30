@@ -14,7 +14,7 @@ type MemoryStore struct {
 	dishes []Dish
 }
 
-// NewMemoryStore initializes the memory store with baseline data.
+// NewMemoryStore initializes the memory store with baseline data for testing and development.
 func NewMemoryStore() DishReader {
 	return &MemoryStore{
 		dishes: []Dish{
@@ -41,7 +41,27 @@ func (s *MemoryStore) ByID(id string) (Dish, error) {
 
 	for _, d := range s.dishes {
 		if d.ID == id {
+			// Compute dynamic API endpoint URL if an image key is linked.
+			if d.ImageKey != "" {
+				d.ImageURL = fmt.Sprintf("/v1/dishes/%s/image", d.ID)
+			}
 			return d, nil
+		}
+	}
+	return Dish{}, ErrNotFound
+}
+
+// SetImage updates a dish record with a new storage key and MIME type.
+func (s *MemoryStore) SetImage(id, key, imageType string) (Dish, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	for i, d := range s.dishes {
+		if d.ID == id {
+			s.dishes[i].ImageKey = key
+			s.dishes[i].ImageType = imageType
+			s.dishes[i].ImageURL = fmt.Sprintf("/v1/dishes/%s/image", id)
+			return s.dishes[i], nil
 		}
 	}
 	return Dish{}, ErrNotFound
@@ -54,11 +74,14 @@ func (s *MemoryStore) Page(q Query, page, limit int) ([]Dish, int, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 
-	// 1. Apply Filtering
+	// 1. Apply Filtering & Populate Image URLs
 	var filtered []Dish
 	for _, d := range s.dishes {
 		if q.Fasting != nil && d.IsFasting != *q.Fasting {
 			continue
+		}
+		if d.ImageKey != "" {
+			d.ImageURL = fmt.Sprintf("/v1/dishes/%s/image", d.ID)
 		}
 		filtered = append(filtered, d)
 	}
